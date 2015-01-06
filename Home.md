@@ -17,3 +17,5 @@ There are several major concepts that you should understand before using or cont
 * **Preparers** run on every host in your infrastructure, constantly monitoring the intent store for changes. 
 * **Pods** are collections of deployable artifacts, along with their configurations, that are assigned to particular hosts. `p2` currently supports Hoist artifacts and will support other formats in the future. Pods are described in YAML manifests, which are stored directly in the intent store.
 * **The Reality Store** contains information on what is known to be running under `p2` at the given moment. `p2` uses Consul health checks to establish what is running. This lets us safely ensure a minimum number of available nodes for a given service when doing multi-node deployments, among other things.
+
+See here for [more details on setting up a cluster](/square/p2/wiki/Setting-Up-A-Cluster).
