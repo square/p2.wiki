@@ -1,3 +1,178 @@
 ## Introduction
 
-This document will explain how to set up a new `p2` cluster capable of starting new services on any hosts in clusters you manage.
+This document will explain how to set up a new `p2` cluster capable of starting new services on any hosts you manage.
+
+## Before You Begin
+As of January 2015, `p2` requires the following be available on your hosts to correctly run your applications.
+
+* The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable.
+* [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service managemenet.
+* Logrotate
+* [Nolimit](https://github.com/square/prodeng/tree/master/nolimit)
+* You will need two pod manifests. One configured to launch a [Consul](https://consul.io/) agent and one set up to run the `p2-preparer`. More on how to set this up below.
+
+### Installing the `p2` binaries
+
+The binaries in github.com/square/p2/bin should be available for use. You can get a stable install by running
+
+```
+git clone https://github.com/square/p2.git
+cd p2
+godep go install ./bin/...
+```
+
+You can also run
+
+```
+go install github.com/square/p2/bin/...
+```
+
+but there is no guarantee that the dependencies of p2 will still be compatible.
+
+This process will install a number of useful binaries. We will use several of them to get ourselves up and running.
+
+### A Quick Primer on Pod Manifests
+
+Pod manifests are YAML files that contain one or more launchable artifacts as well as their runtime configuration. The [preparer](/square/p2/wiki/Preparers) deploys applications by looking in [the intent store](/square/p2/wiki/The-Intent-Store) for pod manifests assigned to the host where it is running.
+
+Writing a manifest isn't hard, but is required to complete setup. [Read here for details on pods and pod manifests.](/square/p2/wiki/Pod-Manifests)
+
+### Setting up the Consul Cluster
+
+One other prerequisite to starting this process is ensuring that you have a Consul server cluster set up and ready to go. If you're just playing around, you can skip this part. However, if you're looking to set up a production environment, start with Consul's [bootstrapping a datacenter](https://consul.io/docs/guides/bootstrapping.html) guide.
+
+## Bootstrapping your host with `p2-bootstrap`
+
+On every host where you would like `p2` to launch applications, you will need to run `p2-bootstrap`, which sets up both the Consul agent as well as the `p2-preparer`.
+
+Although there are several ways to set up a host, we will assume that your host needs both a Consul agent to connect to the Consul server cluster as well as the preparer. To achieve this, you will need two pod manifests and two associated [Hoist artifacts](/square/p2/wiki/Hoist-Artifacts).
+
+### The Consul Agent
+
+First lets build a simple Consul Hoist artifact. This process may seem onerous at first, but as these artifacts are central to using `p2`, more tools to simplify their creation will become available over time.
+
+Create a directory called "p2-consul". When you're done, you will have a layout that looks like this:
+
+```
+╰── p2-consul
+    ├── app-manifest.yaml
+    ╰── bin
+        ├── consul
+        ╰── launch
+```
+
+Download your preferred flavor of the Consul binary from Consul.io and place it at `p2-consul/bin/consul`. Next we'll implement `p2-consul/bin/launch`, our hook into the execution of the Consul artifact.
+
+```
+#!/bin/bash
+DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
+exec $DIR/consul agent -join my-consul-cluster.domain -data-dir /tmp/consul
+```
+
+This is just one example of a launch script that connects to your Consul server cluster (replace `my-consul-cluster.domain` with the DNS entry for your cluster or the IP address of one of the server hosts). If you skipped Consul server cluster setup, you can setup the Consul agent as a standalone server like so:
+```
+#!/bin/bash
+DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
+exec $DIR/consul agent --server -bootstrap-expect 1 -data-dir /tmp/consul
+```
+
+The only other file in this directory is `app-manifest.yaml`, which provides some very basic metadata about the Hoist artifact. The most simple contents of this file can be
+```
+app: p2-consul
+```
+
+To wrap up the Consul Hoist artifact, simply use the `tar` command to bundle the folder up.
+
+```
+$ ARTIFACT=p2-consul_$RANDOM.tar.gz
+$ tar cvzf $ARTIFACT -C p2-consul/ ./
+$ mv $ARTIFACT /tmp/$ARTIFACT
+```
+
+Finally, lets write a simple pod manifest to launch this artifact. Open `p2-consul.yaml` and write a manifest containing the location of the artifact we just built.
+
+```
+id: intent
+launchables:
+  consul:
+    launchable_type: hoist
+    launchable_id: consul
+    location: /tmp/p2-consul_12345.tar.gz
+```
+
+The pod ID `intent` is special in `p2` - the preparer will treat pods with this ID as privileged. ACLs to prevent malicious deploys of the intent pod are being considered in the near future to make `p2` secure for production use.
+
+### The Preparer Pod
+
+Although we will need to create the same files as we did above for Consul, the preparer pod will be much simpler to set up. Because `p2-preparer` is already set up to accept configuration from the [`CONFIG_PATH`](/square/p2/wiki/Configuration), we can use a shortcut to create both the Hoist artifact and the pod manifest.
+
+In the `/tmp` directory, run `p2-bin2pod` on your installed `p2-preparer`. `p2-bin2pod` comes with several options but you shouldn't need any of them for the purposes of this guide.
+
+```
+> cd /tmp
+> p2-bin2pod $(which p2-preparer)
+{
+  "tar_path": "/tmp/p2-preparer_kmwhrovrzugqrjyxsrxkvjlzilljlqznwsjoxipv.tar.gz",
+  "manifest_path": "/tmp/p2-preparer.yaml",
+  "final_location": "/tmp/p2-preparer_kmwhrovrzugqrjyxsrxkvjlzilljlqznwsjoxipv.tar.gz"
+}
+```
+The resultant JSON document shows the output of the utility. If you plan on building workflows around `p2-bin2pod`, you can pipe the JSON output to `jq` or other tools to streamline builds.
+
+### Running `p2-bootstrap`
+
+We now run the `p2-bootstrap` command to set up the host. The command will launch the Consul agent, followed by the preparer, and finally schedule the preparer on the target host. In the future, when you want to update the preparer, you can release a new preparer manifest just like you would any other application deployed with `p2`.
+
+```
+$ p2-bootstrap --consul-pod /tmp/consul.yaml --agent-pod /tmp/preparer.yaml
+2015/01/07 13:20:27 Starting bootstrap
+2015/01/07 13:20:27 Installing and launching consul
+{"Counter":0,"PID":3277,"level":"info","msg":"Successfully installed","pod":"intent","time":"2015-01-07T13:20:27-05:00"}
+{"Counter":1,"PID":3277,"level":"info","msg":"Successfully launched","pod":"intent","time":"2015-01-07T13:20:28-05:00"}
+2015/01/07 13:20:38 Registering base agent in consul
+2015/01/07 13:20:38 Installing and launching base agent
+{"Counter":2,"PID":3277,"level":"info","msg":"Successfully installed","pod":"p2-preparer","time":"2015-01-07T13:20:38-05:00"}
+{"Counter":3,"PID":3277,"level":"info","msg":"Successfully launched","pod":"p2-preparer","time":"2015-01-07T13:20:38-05:00"}
+2015/01/07 13:20:38 Bootstrapping complete
+```
+
+You're now ready to launch applications with `p2`!
+
+## Launching a Hello World Service
+
+We're going to again use `p2-bin2pod` to make our lives easier. Write a simple shell script that launches a server.
+```
+> echo '#!/bin/bash
+python -m SimpleHTTPServer
+' > simplehttp
+> sudo useradd simplehttp
+> chmod a+x simplehttp
+> p2-bin2pod simplehttp
+{
+  "tar_path": "/tmp/simplehttp_lkjsnkvoznyzwlruorzxzznulxskszupgkxgimqq.tar.gz",
+  "manifest_path": "/tmp/simplehttp.yaml",
+  "final_location": "/tmp/simplehttp_lkjsnkvoznyzwlruorzxzznulxskszupgkxgimqq.tar.gz"
+}
+```
+
+Now, to get `p2` to deploy this server, we simply schedule it.
+
+```
+> p2-schedule /tmp/simplehttp.yaml
+```
+
+Looking at the preparer's standard out in the runit logs (under `/var/service/p2-preparer_preparer/log/main/current`, you should see the following line:
+
+```
+2015-01-07_18:41:45.11745 {"Counter":3,"PID":2494,"app":"preparer","level":"info","msg":"Successfully launched","pod":"/data/pods/simplehttp","time":"2015-01-07T18:41:45Z"}
+```
+
+To confirm that it's running, use a curl to the python http endpoint.
+```
+>  curl -I localhost:8000
+HTTP/1.0 200 OK
+Server: SimpleHTTP/0.6 Python/2.6.6
+Date: Wed, 07 Jan 2015 18:42:17 GMT
+Content-type: text/html; charset=ANSI_X3.4-1968
+Content-Length: 272
+```
