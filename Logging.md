@@ -1,5 +1,5 @@
 # Logging Configuration
-P2 by default logs to stdout. It supports adding additional destinations for log output right now. Currently it only supports adding a socket as an extra socket destination. 
+P2 by default logs to stdout. It supports adding additional destinations for log output right now. Currently the only supported log destination type is `socket`.
 
 To add a log destination, add config like the following to P2's pod manifest:
 ```
