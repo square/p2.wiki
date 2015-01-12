@@ -14,6 +14,7 @@ The 1.0 version of the `p2` manifest schema defines the following fields.
 * `version` - (optional) this specifies the version of the schema to use. By default it is the earliest supported version (right now `1.0a`)
 * `launchables` - this is a map of artifact IDs to their locations for download. Each launchable specifies a type. As of writing, the only supported type is `hoist` but future types will become available.
 * `config` - A freeform value that will be written as a config file for consumption by launched applications via the `CONFIG_PATH` environment variable. Configuration between launchables is shared, and no additional manipulation of the config is done beyond the values entered into the pod manifest. For macros, namespacing, templating, or generated configs, clients will need to write their own orchestration.
+* `check` - A health check that p2 can execute to monitor this pod. The metadata under this key maps directly to a Consul [check definition](https://consul.io/docs/agent/checks.html). More details [here](https://github.com/square/p2/wiki/Health-Checks).
 
 # Launchables
 
