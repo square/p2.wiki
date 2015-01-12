@@ -73,10 +73,12 @@ This is just one example of a launch script that connects to your Consul server 
 ```
 #!/bin/bash
 DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-exec $DIR/consul agent --server -bootstrap-expect 1 -data-dir /tmp/consul
+exec $DIR/consul agent -server -bootstrap-expect 1 -data-dir /tmp/consul
 ```
 
-The only other file in this directory is `app-manifest.yaml`, which provides some very basic metadata about the Hoist artifact. The most simple contents of this file can be
+At this point, make sure both `consul` and `launch` are executable.
+
+Now, the only other file in this directory structure is `app-manifest.yaml`, which provides some very basic metadata about the Hoist artifact. The most simple contents of this file can be
 ```
 app: p2-consul
 ```

@@ -1,12 +1,20 @@
-# Pod Manifest
+Applications in `p2` are deployed by providing a central [Intent Store](/square/p2/wiki/Intent-Store) with information that is consumed by [preparers](/square/p2/wiki/Preparers) running on hosts in your cluster. The primary means to provide data to the intent store is by using pod manifests.
 
-A pod manifest is a yaml file that gives p2 the information it needs to successfully deploy a pod. At the top level, it specifies some pod metadata, a `launchables` stanza which lists a collection of launchables that are members of the pod, and a `config` stanza which will serve as configuration for these launchables.
+Pod manifests are YAML files that contain information about collections of executable Hoist artifacts and their runtime configuration. In this document we'll go over the basic schema of pod manifests and how they are used.
+
+While manifests are stored in the intent store, the `github.com/square/p2/pods`library is intended to be standalone - that is, one could write a quick command line tool to do installs using just this library and abstain from `p2`'s use of Consul altogether.
+
+(The concept of a pod manifest was borrowed from Kubernetes, Google's container orchestration framework)
 
 # Top-level metadata
 
-P2 requires the following manifest fields to successfully operate: 
+The 1.0 version of the `p2` manifest schema defines the following fields.
 
-* `id:` - the id for the pod. At square, this is a service name.
+* `id` - The unique identifier for the pod. One pod of a given ID should exist on a box at any given time. The ID of the pod will be used to name folders and services on the machine. All Hoist launchables in the pod will be run under the user named after the ID.
+* `version` - (optional) this specifies the version of the schema to use. By default it is the earliest supported version (right now `1.0a`)
+* `launchables` - this is a map of artifact IDs to their locations for download. Each launchable specifies a type. As of writing, the only supported type is `hoist` but future types will become available.
+* `config` - A freeform value that will be written as a config file for consumption by launched applications via the `CONFIG_PATH` environment variable. Configuration between launchables is shared, and no additional manipulation of the config is done beyond the values entered into the pod manifest. For macros, namespacing, templating, or generated configs, clients will need to write their own orchestration.
+* `env` - (optional) A map of strings that will be provided to each launchable process as environment variables.
 
 # Launchables
 
@@ -26,7 +34,7 @@ launchables:
 
 The above defines two launchables in the pod, both of type `hoist` (see [Hoist Artifacts](https://github.com/square/p2/wiki/Hoist-Artifacts)) and having unique `launchable_id` fields to identify them. The `location` field tells the preparer where to download the artifacts from. The artifacts are versioned so we can be explicit about what version of each project we are deploying. In this case, we are deploying the p2 preparer itself, along with a buddy launchabled called `p2logconsumer` whose job it is to consume log messages from the preparer and dump them into Kafka.
 
-# Configuration
+## Configuration
 
 The `config` stanza allows developers to specify config for the launchables to be written by p2. An example config stanza might be:
 
@@ -44,3 +52,33 @@ config:
 ```
 
 Everything under the config stanza will be written to a yaml file on disk, with the path to that file passed in the `CONFIG_PATH` environment variable to the deployed processes. The launchables can be written to consume config from this file. In the above example, we are hooking up the preparer's log destination with the p2logconsumer to form a logging "pipe" of sorts.
+
+### A more complex example
+
+Pod manifests are intended to capture both the code that needs to run as well as its runtime configuration. Anytime a change is detected in a pod manifest, the preparer assigned to it will try to reconcile the differences in the manifest and restart all of launchables therein.
+
+In this manifest, we have three launchables, one is a web service that accepts many types of requests. The second is a log processor that consumes the log output from the web application. The third is a redis pod configured to act as a Sidekiq work queue.
+```
+id: carsales.com
+launchables:
+  web:
+    launchable_type: hoist
+    launchable_id: web
+    location: https://carsales.internal/web-releases/web_af7d29ef.tar.gz
+  redis:
+    launchable_type: hoist
+    launchable_id: redis
+    location: https://carsales.internal/redis-releases/redis_73910efab.tar.gz
+  logs:
+    launchable_type: hoist
+    launchable_id: logs
+    location: https://carsales.internal/logs-releases/logs_1182fbce.tar.gz
+config:
+  log_destination: /var/logs/carsales.com.log
+  redis:
+    port: 6380
+  web:
+    port: 8000
+```
+
+When this pod is deployed, all three artifacts will be installed on the node the manifest is assigned to. The configuration stanza now has content; a configuration file containing just that stanza will be made available to all launchables via the `CONFIG_PATH` environment variable.
