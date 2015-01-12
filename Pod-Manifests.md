@@ -14,6 +14,7 @@ The 1.0 version of the `p2` manifest schema defines the following fields.
 * `version` - (optional) this specifies the version of the schema to use. By default it is the earliest supported version (right now `1.0a`)
 * `launchables` - this is a map of artifact IDs to their locations for download. Each launchable specifies a type. As of writing, the only supported type is `hoist` but future types will become available.
 * `config` - A freeform value that will be written as a config file for consumption by launched applications via the `CONFIG_PATH` environment variable. Configuration between launchables is shared, and no additional manipulation of the config is done beyond the values entered into the pod manifest. For macros, namespacing, templating, or generated configs, clients will need to write their own orchestration.
+* `port` - A port number with a `/_status` endpoint, that p2 should use for HTTP-based health checks. See [Health Checks](https://github.com/square/p2/wiki/Health-Checks) for more details.
 
 # Launchables
 
