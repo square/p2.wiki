@@ -4,7 +4,7 @@ p2 needs to know the port that hosts the `/_status` endpoint. This comes from yo
 
 ```yaml
 id: carsales.com
-port: 8001
+status_port: 8001
 launchables:
   web:
     launchable_type: hoist
