@@ -178,3 +178,37 @@ Date: Wed, 07 Jan 2015 18:42:17 GMT
 Content-type: text/html; charset=ANSI_X3.4-1968
 Content-Length: 272
 ```
+
+## Bootstrapping the Consul Cluster using p2
+
+If you do not have an existing Consul cluster, the instructions above describe how you can launch a cluster containing just one server. This is a single point of failure for all your p2 nodes, so you might want to raise multiple Consul servers and use them together. You can do this with p2.
+
+Follow the steps above to create a hoist artifact for Consul. Your launch script should look like this:
+
+```bash
+#!/bin/bash
+DIR=\$( cd "\$( dirname "\${BASH_SOURCE[0]}" )" && pwd )
+NUM_NODES=3 # the number of servers in your cluster, typically 3 or 5
+exec \$DIR/consul agent -server -data-dir /tmp/consul -bootstrap-expect $NUM_NODES
+```
+
+p2 includes a utility, `p2-launch`, that runs a pod without accessing a consul cluster. This is perfect for bootstrapping the consul cluster itself.
+
+```bash
+# on each node
+$ p2-launch p2-consul.yaml
+```
+
+Each node is now running a consul server. The `-bootstrap-expect` flag tells each server to wait for other servers to join it. Once each server can see two others, they will collectively elect a leader and begin functioning normally. To join the servers, use the `consul join` command. You can run this from any system that has view of all the nodes, even if it's not a node itself.
+
+```bash
+$ consul join <hostname1> <hostname2> <hostname3> ...
+Successfully joined cluster by contacting 2 nodes.
+```
+
+This unites all the consul servers together and makes them aware of one another. Now, you can bootstrap the preparer pod using this existing cluster.
+
+```bash
+# on each node
+$ p2-bootstrap --existing-consul-url 0.0.0.0 --agent-pod p2-preparer.yaml
+```
