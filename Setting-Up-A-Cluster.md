@@ -196,7 +196,7 @@ p2 includes a utility, `p2-launch`, that runs a pod without accessing a consul c
 
 ```bash
 # on each node
-$ p2-launch p2-consul.yaml
+$ p2-launch --runas root p2-consul.yaml
 ```
 
 Each node is now running a consul server. The `-bootstrap-expect` flag tells each server to wait for other servers to join it. Once each server can see two others, they will collectively elect a leader and begin functioning normally. To join the servers, use the `consul join` command. You can run this from any system that has view of all the nodes, even if it's not a node itself.
