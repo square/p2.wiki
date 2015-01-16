@@ -212,3 +212,5 @@ This unites all the consul servers together and makes them aware of one another.
 # on each node
 $ p2-bootstrap --existing-consul-url 0.0.0.0 --agent-pod p2-preparer.yaml
 ```
+
+Note that you would only run bootstrap with the `--existing-consul-url` option when launching the preparer on a host serving your Consul cluster. When on a host outside of the Consul server cluster group, you will need a Consul pod manifest to launch the agent.
