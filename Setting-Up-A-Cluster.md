@@ -210,7 +210,9 @@ This unites all the consul servers together and makes them aware of one another.
 
 ```bash
 # on each node
-$ p2-bootstrap --existing-consul-url 0.0.0.0 --agent-pod p2-preparer.yaml
+$ p2-bootstrap --existing-consul-pod /data/pods/intent --agent-pod p2-preparer.yaml
 ```
 
-Note that you would only run bootstrap with the `--existing-consul-url` option when launching the preparer on a host serving your Consul cluster. When on a host outside of the Consul server cluster group, you will need a Consul pod manifest to launch the agent.
+Note that you would only run bootstrap with the `--existing-consul-pod` option when launching the preparer on a host serving your Consul cluster. When on a host outside of the Consul server cluster group, you will need a Consul pod manifest to launch the agent.
+
+If your Consul cluster topology is more complex, or if you don't want to join manually, look at Consul's `-retry-join` and `-retry-interval` flags.
