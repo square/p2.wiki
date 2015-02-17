@@ -2,7 +2,9 @@ Applications in `p2` are deployed by providing a central [Intent Store](/square/
 
 Pod manifests are YAML files that contain information about collections of executable Hoist artifacts and their runtime configuration. In this document we'll go over the basic schema of pod manifests and how they are used.
 
-While manifests are stored in the intent store, the `github.com/square/p2/pods`library is intended to be standalone - that is, one could write a quick command line tool to do installs using just this library and abstain from `p2`'s use of Consul altogether.
+While manifests are stored in the intent store, the `github.com/square/p2/pods` library is intended to be standalone - that is, one could write a quick command line tool to do installs using just this library and abstain from `p2`'s use of Consul altogether. This utility is already part of p2 (see `p2-launch`).
+
+All pod manifests must be clearsigned with a PGP key for the preparer to deploy them. If the preparer cannot identify the signer of a manifest (or if it's not signed at all), that manifest will be ignored.
 
 (The concept of a pod manifest was borrowed from Kubernetes, Google's container orchestration framework)
 
