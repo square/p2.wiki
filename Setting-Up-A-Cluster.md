@@ -97,7 +97,7 @@ $ mv $ARTIFACT /tmp/$ARTIFACT
 Finally, lets write a simple pod manifest to launch this artifact. Open `p2-consul.yaml` and write a manifest containing the location of the artifact we just built.
 
 ```yaml
-id: intent
+id: consul
 launchables:
   consul:
     launchable_type: hoist
@@ -139,6 +139,7 @@ Then clearsign the generated preparer manifest: `gpg --clearsign /tmp/p2-prepare
 We now run the `p2-bootstrap` command to set up the host. The command will launch the Consul agent, followed by the preparer, and finally schedule the preparer on the target host. In the future, when you want to update the preparer, you can release a new preparer manifest just like you would any other application deployed with `p2`.
 
 ```bash
+$ useradd consul # the consul pod does not run as root
 $ p2-bootstrap --consul-pod /tmp/consul.yaml.asc --agent-pod /tmp/preparer.yaml.asc
 2015/01/07 13:20:27 Starting bootstrap
 2015/01/07 13:20:27 Installing and launching consul
