@@ -28,13 +28,17 @@ launchables:
     launchable_type: hoist
     launchable_id: preparer
     location: https://artifact-repo.com/p2-preparer_9617dd90b99b28b0671887f6e3e785a7d9f75a0a.tar.gz
+    container: medium
   p2logconsumer:
     launchable_type: hoist
     launchable_id: p2logconsumer
     location: https://artifact-repo.com/p2logconsumer_3a52d321f47474f34bcdea59514dd516069e430a.tar.gz
+    container: small
 ```
 
 The above defines two launchables in the pod, both of type `hoist` (see [Hoist Artifacts](https://github.com/square/p2/wiki/Hoist-Artifacts)) and having unique `launchable_id` fields to identify them. The `location` field tells the preparer where to download the artifacts from. The artifacts are versioned so we can be explicit about what version of each project we are deploying. In this case, we are deploying the p2 preparer itself, along with a buddy launchabled called `p2logconsumer` whose job it is to consume log messages from the preparer and dump them into Kafka.
+
+The `container` field tells p2 how much cgroup limiting to apply to the hoist launchable's contents. The values you can pass here correspond to the various [types of container](https://github.com/square/prodeng/tree/master/cgroup-container/root/etc/container.d) configured for contain.
 
 ## Configuration
 
