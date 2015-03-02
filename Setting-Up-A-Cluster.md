@@ -3,10 +3,11 @@
 This document will explain how to set up a new `p2` cluster capable of starting new services on any hosts you manage.
 
 ## Before You Begin
-As of January 2015, `p2` requires the following be available on your hosts to correctly run your applications.
+`p2` requires the following be available on your hosts to correctly run your applications.
 
 * The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable.
 * [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service managemenet.
+* [contain](https://github.com/square/prodeng/tree/master/cgroup-container). This script execs a process within a cgroup-limited container.
 * Logrotate
 * [Nolimit](https://github.com/square/prodeng/tree/master/nolimit)
 * You will need two pod manifests. One configured to launch a [Consul](https://consul.io/) agent and one set up to run the `p2-preparer`. More on how to set this up below.
@@ -103,6 +104,7 @@ launchables:
     launchable_type: hoist
     launchable_id: consul
     location: /tmp/p2-consul_12345.tar.gz
+    container: small
 ```
 
 You should now clearsign the manifest with your PGP key: `gpg --clearsign p2-consul.yaml`.
