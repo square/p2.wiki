@@ -5,8 +5,8 @@ This document will explain how to set up a new `p2` cluster capable of starting 
 ## Before You Begin
 `p2` requires the following be available on your hosts to correctly run your applications.
 
-* The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable.
-* [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service managemenet.
+* The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable. You should have a `runsv` process watching the `/var/service` directory.
+* [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service management.
 * [contain](https://github.com/square/prodeng/tree/master/cgroup-container). This script execs a process within a cgroup-limited container.
 * Logrotate
 * [Nolimit](https://github.com/square/prodeng/tree/master/nolimit)
@@ -39,10 +39,6 @@ Pod manifests are YAML files that contain one or more launchable artifacts as we
 
 Writing a manifest isn't hard, but is required to complete setup. [Read here for details on pods and pod manifests.](/square/p2/wiki/Pod-Manifests)
 
-### Setting up the Consul Cluster
-
-One other prerequisite to starting this process is ensuring that you have a Consul server cluster set up and ready to go. If you're just playing around, you can skip this part. However, if you're looking to set up a production environment, start with Consul's [bootstrapping a datacenter](https://consul.io/docs/guides/bootstrapping.html) guide.
-
 ## Bootstrapping your host with `p2-bootstrap`
 
 On every host where you would like `p2` to launch applications, you will need to run `p2-bootstrap`, which sets up both the Consul agent as well as the `p2-preparer`.
@@ -57,7 +53,6 @@ Create a directory called "p2-consul". When you're done, you will have a layout 
 
 ```
 ╰── p2-consul
-    ├── app-manifest.yaml
     ╰── bin
         ├── consul
         ╰── launch
@@ -68,26 +63,10 @@ Download your preferred flavor of the Consul binary from Consul.io and place it 
 ```bash
 #!/bin/bash
 DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-exec $DIR/consul agent -join my-consul-cluster.domain -data-dir /tmp/consul
-```
-
-This is just one example of a launch script that connects to your Consul server cluster (replace `my-consul-cluster.domain` with the DNS entry for your cluster or the IP address of one of the server hosts). If you skipped Consul server cluster setup, you can setup the Consul agent as a standalone server like so:
-
-```bash
-#!/bin/bash
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
 exec $DIR/consul agent -server -bootstrap-expect 1 -data-dir /tmp/consul
 ```
 
-At this point, make sure both `consul` and `launch` are executable.
-
-Now, the only other file in this directory structure is `app-manifest.yaml`, which provides some very basic metadata about the Hoist artifact. The most simple contents of this file can be
-
-```yaml
-app: p2-consul
-```
-
-To wrap up the Consul Hoist artifact, simply use the `tar` command to bundle the folder up.
+This script launches a standalone Consul server agent. More complex topologies are possible (refer to the Consul documentation). At this point, make sure both `consul` and `launch` are executable. To wrap up the Consul Hoist artifact, simply use the `tar` command to bundle the folder up.
 
 ```bash
 $ ARTIFACT=p2-consul_$RANDOM.tar.gz
@@ -104,10 +83,9 @@ launchables:
     launchable_type: hoist
     launchable_id: consul
     location: /tmp/p2-consul_12345.tar.gz
-    container: small
 ```
 
-You should now clearsign the manifest with your PGP key: `gpg --clearsign p2-consul.yaml`.
+You should now clearsign the manifest with your PGP key: `gpg --clearsign p2-consul.yaml`. This generates another file, `p2-consul.yaml.asc`, which is the same manifest wrapped in an ASCII-armored PGP signature.
 
 ### The Preparer Pod
 
@@ -124,6 +102,7 @@ $ p2-bin2pod $(which p2-preparer)
   "final_location": "/tmp/p2-preparer_kmwhrovrzugqrjyxsrxkvjlzilljlqznwsjoxipv.tar.gz"
 }
 ```
+
 The resultant JSON document shows the output of the utility. If you plan on building workflows around `p2-bin2pod`, you can pipe the JSON output to `jq` or other tools to streamline builds.
 
 In the preparer manifest, set the location of your keyring:
@@ -132,7 +111,7 @@ In the preparer manifest, set the location of your keyring:
 ...
 config:
   preparer:
-    keyring: /path/to/my/keyring.gpg
+    keyring: /path/to/my/public/keyring.gpg
 ```
 Then clearsign the generated preparer manifest: `gpg --clearsign /tmp/p2-preparer.yaml`.
 
@@ -162,7 +141,7 @@ We're going to again use `p2-bin2pod` to make our lives easier. Write a simple s
 
 ```bash
 $ echo '#!/bin/bash
-python -m SimpleHTTPServer
+exec python -m SimpleHTTPServer
 ' > simplehttp
 $ sudo useradd simplehttp
 $ chmod a+x simplehttp
@@ -196,41 +175,3 @@ Date: Wed, 07 Jan 2015 18:42:17 GMT
 Content-type: text/html; charset=ANSI_X3.4-1968
 Content-Length: 272
 ```
-
-## Bootstrapping the Consul Cluster using p2
-
-If you do not have an existing Consul cluster, the instructions above describe how you can launch a cluster containing just one server. This is a single point of failure for all your p2 nodes, so you might want to raise multiple Consul servers and use them together. You can do this with p2.
-
-Follow the steps above to create a hoist artifact for Consul. Your launch script should look like this:
-
-```bash
-#!/bin/bash
-DIR=\$( cd "\$( dirname "\${BASH_SOURCE[0]}" )" && pwd )
-NUM_NODES=3 # the number of servers in your cluster, typically 3 or 5
-exec \$DIR/consul agent -server -data-dir /tmp/consul -bootstrap-expect $NUM_NODES
-```
-
-p2 includes a utility, `p2-launch`, that runs a pod without accessing a consul cluster. This is perfect for bootstrapping the consul cluster itself.
-
-```bash
-# on each node
-$ p2-launch --runas root p2-consul.yaml
-```
-
-Each node is now running a consul server. The `-bootstrap-expect` flag tells each server to wait for other servers to join it. Once each server can see two others, they will collectively elect a leader and begin functioning normally. To join the servers, use the `consul join` command. You can run this from any system that has view of all the nodes, even if it's not a node itself.
-
-```bash
-$ consul join <hostname1> <hostname2> <hostname3> ...
-Successfully joined cluster by contacting 2 nodes.
-```
-
-This unites all the consul servers together and makes them aware of one another. Now, you can bootstrap the preparer pod using this existing cluster.
-
-```bash
-# on each node
-$ p2-bootstrap --existing-consul-pod /data/pods/intent --agent-pod p2-preparer.yaml
-```
-
-Note that you would only run bootstrap with the `--existing-consul-pod` option when launching the preparer on a host serving your Consul cluster. When on a host outside of the Consul server cluster group, you will need a Consul pod manifest to launch the agent.
-
-If your Consul cluster topology is more complex, or if you don't want to join manually, look at Consul's `-retry-join` and `-retry-interval` flags.
