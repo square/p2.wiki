@@ -19,7 +19,7 @@ $ find -xtype f -print0 | xargs -0 sha256sum > ../artifact.sum
 
 You can specify the path to this digest file using the `digest_location` key under the corresponding launchable. When p2 unpacks the tarball, it will iterate over every single file in the tarball and compare its SHA256 hash to that of the digest. p2 will refuse to launch the artifact unless all the SHAs are the same and there are no leftover files (ie the list of files in the manifest corresponds exactly to the list of files in the tarball).
 
-The digest is ignorant of symlinks. If you have one file in your artifact and two symlinks to it, all of them should have hashes. (That's the difference between `find -type f`, which skips symlinks, and `find -xtype f`, which follows them if they point to files.) p2 will attempt to read *all three* files. If one of the symlinks is broken, you will be unable to deploy because the symlink target can't be read. Make sure all your symlinks are relative and that they point to files that are actually in the artifact! (An easy way to check for absolute symlinks is `tar -tzvf <tarball> | grep -- '-> /`.)
+The digest is ignorant of symlinks. If you have one file in your artifact and two symlinks to it, all of them should have hashes. (That's the difference between `find -type f`, which skips symlinks, and `find -xtype f`, which follows them if they point to files.) p2 will attempt to read *all three* files. If one of the symlinks is broken, you will be unable to deploy because the symlink target can't be read. Make sure all your symlinks are relative and that they point to files that are actually in the artifact! (An easy way to check for absolute symlinks is `tar -tzvf <tarball> | grep -- '-> /'`.)
 
 ## Signed Digests
 
