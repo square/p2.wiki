@@ -34,11 +34,15 @@ launchables:
     launchable_id: p2logconsumer
     location: https://artifact-repo.com/p2logconsumer_3a52d321f47474f34bcdea59514dd516069e430a.tar.gz
     container: small
+    digest_location: https://artifact-repo.com/p2logconsumer_3a52d321f47474f34bcdea59514dd516069e430a.tar.gz.sum
+    digest_signature_location: https://artifact-repo.com/p2logconsumer_3a52d321f47474f34bcdea59514dd516069e430a.tar.gz.sum.sig
 ```
 
-The above defines two launchables in the pod, both of type `hoist` (see [Hoist Artifacts](https://github.com/square/p2/wiki/Hoist-Artifacts)) and having unique `launchable_id` fields to identify them. The `location` field tells the preparer where to download the artifacts from. The artifacts are versioned so we can be explicit about what version of each project we are deploying. In this case, we are deploying the p2 preparer itself, along with a buddy launchabled called `p2logconsumer` whose job it is to consume log messages from the preparer and dump them into Kafka.
+The above defines two launchables in the pod, both of type `hoist` (see [Hoist Artifacts](https://github.com/square/p2/wiki/Hoist-Artifacts)) and having unique `launchable_id` fields to identify them. The `location` field tells the preparer where to download the artifacts from. The artifacts are versioned so we can be explicit about what version of each project we are deploying. In this case, we are deploying the p2 preparer itself, along with a buddy launchable called `p2logconsumer` whose job it is to consume log messages from the preparer and dump them into Kafka.
 
 The `container` field tells p2 how much cgroup limiting to apply to the hoist launchable's contents. The values you can pass here correspond to the various [types of container](https://github.com/square/prodeng/tree/master/cgroup-container/root/etc/container.d) configured for contain.
+
+The `digest_location` and `digest_signature_location` field enable SHA256 verification for the hoist artifact's contents. For more details, refer to the page on [Hoist artifacts](https://github.com/square/p2/wiki/Hoist-Artifacts).
 
 ## Configuration
 
@@ -64,6 +68,7 @@ Everything under the config stanza will be written to a yaml file on disk, with 
 Pod manifests are intended to capture both the code that needs to run as well as its runtime configuration. Anytime a change is detected in a pod manifest, the preparer assigned to it will try to reconcile the differences in the manifest and restart all of launchables therein.
 
 In this manifest, we have three launchables, one is a web service that accepts many types of requests. The second is a log processor that consumes the log output from the web application. The third is a redis pod configured to act as a Sidekiq work queue.
+
 ```
 id: carsales.com
 launchables:
