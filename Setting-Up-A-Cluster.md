@@ -7,9 +7,7 @@ This document will explain how to set up a new `p2` cluster capable of starting 
 
 * The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable. You should have a `runsv` process watching the `/var/service` directory.
 * [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service management.
-* [contain](https://github.com/square/prodeng/tree/master/cgroup-container). This script execs a process within a cgroup-limited container.
 * Logrotate
-* [Nolimit](https://github.com/square/prodeng/tree/master/nolimit)
 * You will need two pod manifests. One configured to launch a [Consul](https://consul.io/) agent and one set up to run the `p2-preparer`. More on how to set this up below.
 * a GPG keyring for the preparer. All manifests launched by the preparer have to be signed by a public key in this keyring. It should be somewhere on your filesystem.
 
@@ -32,6 +30,12 @@ go install github.com/square/p2/bin/...
 but there is no guarantee that the dependencies of p2 will still be compatible.
 
 This process will install a number of useful binaries. We will use several of them to get ourselves up and running.
+
+One of the binaries for p2 is a bootstrapping dependency, so it has to be installed to the system path beforehand.
+
+```bash
+sudo mv $(which p2-exec) /usr/local/bin/
+```
 
 ### A Quick Primer on Pod Manifests
 
