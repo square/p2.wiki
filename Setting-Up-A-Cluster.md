@@ -5,7 +5,7 @@ This document will explain how to set up a new `p2` cluster capable of starting 
 ## Before You Begin
 `p2` requires the following be available on your hosts to correctly run your applications.
 
-* The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable. You should have a `runsv` process watching the `/var/service` directory.
+* The [Runit](http://smarden.org/runit/) process manager, which includes chpst. In the future we may make the process manager used configurable. You should have a `runsvdir` process watching the `/var/service` directory.
 * [ServiceBuilder](https://github.com/square/prodeng/tree/master/servicebuilder), a simple script that helps with runit service management.
 * Logrotate
 * You will need two pod manifests. One configured to launch a [Consul](https://consul.io/) agent and one set up to run the `p2-preparer`. More on how to set this up below.
