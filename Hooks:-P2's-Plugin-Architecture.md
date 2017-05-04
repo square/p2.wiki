@@ -16,6 +16,7 @@ Hook writers are encouraged to write _idempotent_ hooks as it is quite possible 
 * `before_launch`: Executes after any installation of new code or config, and after any old version of the application has been halted, just prior to starting the new pod.
 * `after_launch`: Executes after the new pod has been installed and started.
 * `after_auth_fail`: Executes after the configured authorization policy has determined that the manifest or code is not authorized to be scheduled.
+* `before_uninstall`: When a pod has been removed from a node, executes after the service has halted before its files are deleted.
 
 ## Hooking Into The Deploy Lifecycle
 
